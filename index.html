@@ -1,0 +1,1832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Teal's Calculator</title>
+    
+    <!-- PWA & Mobile Native App Meta Tags -->
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Teal's Calc">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link id="pwa-manifest" rel="manifest" href="">
+    <link id="apple-touch-icon" rel="apple-touch-icon" href="">
+    <link id="favicon-icon" rel="icon" type="image/svg+xml" href="">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        html, body {
+            height: 100%;
+            max-height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: none;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            background-color: #000000 !important;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        /* Custom scrollbars for high-density tables */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #000000;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+        
+        /* Highlight state for active selected row */
+        .selected-row {
+            background-color: rgb(16 185 129 / 0.14) !important;
+            border-left: 4px solid #10b981 !important;
+            box-shadow: inset 0 0 12px rgba(16, 185, 129, 0.06);
+        }
+        
+        /* Interactive click feedback animation */
+        .key-active {
+            touch-action: manipulation;
+        }
+        .key-active:active {
+            transform: scale(0.95);
+            background-color: #27272a !important;
+        }
+
+        /* Clean dividers between table rows */
+        tbody tr {
+            border-bottom: 1px solid #18181b;
+        }
+        tbody tr:last-child {
+            border-bottom-width: 0px !important;
+        }
+    </style>
+</head>
+<body class="bg-black text-zinc-100 h-screen flex flex-col overflow-hidden">
+
+    <!-- Top Header -->
+    <header class="bg-black border-b border-zinc-900 text-white flex-none z-40">
+        <div class="max-w-7xl mx-auto px-2.5 sm:px-4 py-2 flex justify-between items-center gap-1.5 sm:gap-2 w-full min-w-0">
+            <!-- App Title & Auto-Save Status -->
+            <div class="flex items-center space-x-1.5 min-w-0 flex-1">
+                <h1 class="font-black text-xs sm:text-sm tracking-wider uppercase text-emerald-400 truncate">
+                    <span class="sm:hidden">Teal's Calc</span>
+                    <span class="hidden sm:inline">Teal's Calculator</span>
+                </h1>
+                <span id="autosave-badge" title="Live Auto-Save Active" class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 transition-opacity duration-300 opacity-40"></span>
+            </div>
+
+            <!-- Live Stat Counters -->
+            <div class="flex items-center space-x-2.5 sm:space-x-4 bg-transparent shrink-0">
+                <div class="flex flex-col items-center justify-center leading-none">
+                    <span id="stat-total-label" class="text-[8px] font-extrabold uppercase tracking-wider text-zinc-500">Total</span>
+                    <span id="stat-total" class="text-xs font-black text-emerald-400 mt-0.5 tabular-nums">$0.00</span>
+                </div>
+                <div id="stat-divider" class="h-5 w-[1px] bg-zinc-800"></div>
+                <div id="stat-drop-box" class="flex flex-col items-center justify-center leading-none">
+                    <span class="text-[8px] font-extrabold uppercase tracking-wider text-zinc-500">Drop</span>
+                    <span id="stat-drop" class="text-xs font-black text-emerald-400 mt-0.5 tabular-nums">$0.00</span>
+                </div>
+            </div>
+
+            <!-- Control Buttons -->
+            <div class="flex items-center space-x-1.5 shrink-0">
+                <button type="button" id="install-pwa-btn" onclick="triggerPwaInstall()" class="hidden bg-emerald-950/50 hover:bg-emerald-900/40 border border-emerald-800/80 text-emerald-400 px-2.5 py-1.5 rounded-xl text-[10px] font-bold transition-all items-center gap-1.5 active:scale-95">
+                    <i class="fa-solid fa-download text-[9px]"></i>
+                    <span class="hidden sm:inline">Install</span>
+                </button>
+                <button type="button" onclick="toggleHistory()" class="bg-black hover:bg-zinc-900/60 border border-zinc-800 px-2.5 py-1.5 rounded-xl text-[10px] font-bold transition-all flex items-center gap-1.5 active:scale-95">
+                    <i class="fa-solid fa-clock-rotate-left text-[9px] text-zinc-300"></i>
+                    <span>Logs</span>
+                </button>
+                <button type="button" onclick="showResetConfirmation()" class="bg-rose-950/40 text-rose-400 hover:bg-rose-900/30 border border-rose-900/60 px-2.5 py-1.5 rounded-xl text-[10px] font-bold transition-all flex items-center gap-1.5 active:scale-95">
+                    <i class="fa-solid fa-arrow-rotate-left text-[9px]"></i>
+                    <span>Reset</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Mode Segment Controller -->
+    <section class="bg-black border-b border-zinc-900 px-3 py-1.5 flex-none z-30">
+        <div class="max-w-7xl mx-auto w-full">
+            <div class="bg-black border border-zinc-900 p-1 rounded-xl flex gap-1 w-full text-[10px] font-bold uppercase tracking-wider">
+                <button type="button" onclick="setMode('till')" id="mode-till-btn" class="flex-1 py-1.5 rounded-lg transition-all text-center text-emerald-400 bg-zinc-900 border border-zinc-800 active:scale-[0.98]">
+                    <i class="fa-solid fa-cash-register mr-1"></i> Till Calculator
+                </button>
+                <button type="button" onclick="setMode('safe')" id="mode-safe-btn" class="flex-1 py-1.5 rounded-lg transition-all text-center text-zinc-500 hover:text-zinc-300 active:scale-[0.98]">
+                    <i class="fa-solid fa-vault mr-1"></i> Safe Calculator
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Workspace (Unified Shared Table & Tactile Keypad) -->
+    <main class="max-w-7xl mx-auto px-3 py-1.5 flex-1 flex flex-col w-full min-h-0 overflow-hidden">
+        <div class="flex flex-col lg:flex-row gap-3 flex-1 min-h-0 w-full overflow-hidden">
+            
+            <!-- Left Column: Consolidated Denomination Table Container -->
+            <div class="flex-1 min-h-0 bg-black border border-zinc-900 rounded-2xl flex flex-col overflow-hidden">
+                <div id="table-scroll-container" class="flex-1 overflow-y-auto">
+                    <table class="w-full table-fixed text-left border-collapse">
+                        <colgroup>
+                            <col class="w-auto">
+                            <col class="w-[84px] sm:w-24">
+                            <col class="w-[76px] sm:w-28">
+                            <col class="w-[84px] sm:w-28">
+                        </colgroup>
+                        <tbody id="unified-table-body">
+                            <!-- Populated dynamically via JS for active mode -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Right Column: Unified Tactile Input Panel & Dynamic Helpers -->
+            <div class="w-full lg:w-96 flex-none flex flex-col gap-2">
+                <div class="bg-black border border-zinc-900 p-2 rounded-2xl flex flex-col gap-2">
+
+                    <!-- Drafting display screen -->
+                    <div class="bg-black h-10 px-3 rounded-xl border border-zinc-900 flex justify-between items-center gap-2 overflow-hidden">
+                        <span id="keypad-active-denomination" class="text-sm font-bold uppercase tracking-wider text-amber-400 truncate shrink-0 max-w-[42%]">Pennies</span>
+                        <div class="flex items-center justify-end space-x-1.5 min-w-0 flex-1">
+                            <span id="keypad-eval-preview" class="text-[10px] text-zinc-400 font-bold hidden mr-1 tabular-nums shrink-0"></span>
+                            <div class="flex items-center overflow-x-auto whitespace-nowrap min-w-0">
+                                <div id="keypad-buffer-display" class="text-sm font-black text-emerald-400 tracking-wider flex items-center tabular-nums">0</div>
+                                <span id="keypad-cursor" class="text-emerald-400 font-bold animate-pulse shrink-0">|</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic helper action wrapper -->
+                    <div id="dynamic-helper-wrapper" class="w-full h-10 flex items-center gap-2">
+                        <!-- Dynamic mode-specific buttons + Save & Close rendered by JS -->
+                    </div>
+
+                    <!-- Tactile Keyboard Keys Grid -->
+                    <div class="grid grid-cols-4 gap-2 flex-none">
+                        <!-- Row 1 -->
+                        <button type="button" onclick="keypadPress('7')" class="key-active bg-black text-zinc-200 border border-zinc-900 rounded-xl font-bold text-lg h-10 flex items-center justify-center transition-all">7</button>
+                        <button type="button" onclick="keypadPress('8')" class="key-active bg-black text-zinc-200 border border-zinc-900 rounded-xl font-bold text-lg h-10 flex items-center justify-center transition-all">8</button>
+                        <button type="button" onclick="keypadPress('9')" class="key-active bg-black text-zinc-200 border border-zinc-900 rounded-xl font-bold text-lg h-10 flex items-center justify-center transition-all">9</button>
+                        
+                        <!-- Submit Qty -->
+                        <button id="submit-qty-btn" type="button" onclick="submitBuffer('qty')" class="key-active bg-amber-950/40 hover:bg-amber-900/30 border border-amber-800 text-amber-400 rounded-xl font-bold text-xs h-10 flex items-center justify-center transition-all">
+                            <span id="preview-qty-label" class="font-extrabold uppercase tracking-wide text-[10px] text-center leading-tight tabular-nums">0 Qty</span>
+                        </button>
+
+                        <!-- Row 2 -->
+                        <button type="button" onclick="keypadPress('4')" class="key-active bg-black text-zinc-200 border border-zinc-900 rounded-xl font-bold text-lg h-10 flex items-center justify-center transition-all">4</button>
+                        <button type="button" onclick="keypadPress('5')" class="key-active bg-black text-zinc-200 border border-zinc-900 rounded-xl font-bold text-lg h-10 flex items-center justify-center transition-all">5</button>
+                        <button type="button" onclick="keypadPress('6')" class="key-active bg-black text-zinc-200 border border-zinc-900 rounded-xl font-bold text-lg h-10 flex items-center justify-center transition-all">6</button>
+                        
+                        <!-- Submit Value -->
+                        <button type="button" onclick="submitBuffer('val')" class="key-active bg-emerald-950/40 hover:bg-emerald-900/30 border border-emerald-800 text-emerald-400 rounded-xl font-bold text-xs h-10 flex items-center justify-center transition-all">
+                            <span id="preview-val-label" class="font-extrabold uppercase tracking-wide text-[10px] text-center leading-tight tabular-nums">$0.00</span>
+                        </button>
+
+                        <!-- Row 3 -->
+                        <button type="button" onclick="keypadPress('1')" class="key-active bg-black text-zinc-200 border border-zinc-900 rounded-xl font-bold text-lg h-10 flex items-center justify-center transition-all">1</button>
+                        <button type="button" onclick="keypadPress('2')" class="key-active bg-black text-zinc-200 border border-zinc-900 rounded-xl font-bold text-lg h-10 flex items-center justify-center transition-all">2</button>
+                        <button type="button" onclick="keypadPress('3')" class="key-active bg-black text-zinc-200 border border-zinc-900 rounded-xl font-bold text-lg h-10 flex items-center justify-center transition-all">3</button>
+                        <button type="button" onclick="keypadAction('nav-prev')" class="key-active bg-black text-white border border-zinc-900 rounded-xl font-bold text-sm h-10 flex items-center justify-center transition-all"><i class="fa-solid fa-arrow-up"></i></button>
+
+                        <!-- Row 4 -->
+                        <button type="button" onclick="keypadPress('.')" class="key-active bg-black text-zinc-200 border border-zinc-900 rounded-xl font-bold text-lg h-10 flex items-center justify-center transition-all">.</button>
+                        <button type="button" onclick="keypadPress('0')" class="key-active bg-black text-zinc-200 border border-zinc-900 rounded-xl font-bold text-lg h-10 flex items-center justify-center transition-all">0</button>
+                        <button type="button" onclick="keypadAction('backspace')" class="key-active bg-rose-950/40 hover:bg-rose-900/30 border border-rose-800 text-rose-400 rounded-xl font-bold text-sm h-10 flex items-center justify-center transition-all"><i class="fa-solid fa-delete-left"></i></button>
+                        <button type="button" onclick="keypadAction('nav-next')" class="key-active bg-black text-white border border-zinc-900 rounded-xl font-bold text-sm h-10 flex items-center justify-center transition-all"><i class="fa-solid fa-arrow-down"></i></button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Closing Paperwork Modal -->
+    <div id="paperwork-modal" onclick="if(event.target===this) closePaperworkSheet()" class="fixed inset-0 bg-black/90 backdrop-blur-md hidden z-50 flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div class="bg-zinc-900 border border-zinc-800 max-w-4xl w-full rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+            <!-- Header -->
+            <div class="p-4 sm:p-5 border-b border-zinc-800 bg-zinc-950 flex justify-between items-center gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="bg-emerald-950 text-emerald-400 p-2 rounded-lg border border-emerald-900/40 shrink-0">
+                        <i class="fa-solid fa-file-invoice-dollar text-sm"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="pw-modal-title" class="font-bold text-zinc-100 text-sm sm:text-base leading-tight truncate">Closing Paperwork Sheet</h3>
+                    </div>
+                </div>
+                <button type="button" onclick="closePaperworkSheet()" class="text-zinc-500 hover:text-zinc-300 p-1.5 rounded-lg hover:bg-zinc-800 transition-all shrink-0">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <!-- Scrollable Paperwork Table Body -->
+            <div id="paperwork-scroll-body" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+                
+                <!-- Dynamic Warning Container -->
+                <div id="pw-warning-container" class="space-y-3"></div>
+
+                <div id="pw-table-wrapper" class="border border-zinc-800 rounded-xl overflow-hidden bg-zinc-950">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr id="pw-table-head-row" class="bg-zinc-900 text-zinc-400 font-bold border-b border-zinc-800">
+                                <th class="p-3 text-left">Denomination</th>
+                                <th class="p-3 text-right">Total</th>
+                                <th class="p-3 text-right text-rose-400">Drop</th>
+                                <th class="p-3 text-right text-emerald-400">Float</th>
+                            </tr>
+                        </thead>
+                        <tbody id="paperwork-table-body" class="divide-y divide-zinc-800/40 text-zinc-300">
+                            <!-- Populated on calculation -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Summary Cards -->
+                <div id="pw-summary-cards" class="grid grid-cols-2 gap-3 bg-zinc-950 p-4 border border-zinc-800 rounded-xl">
+                    <div id="pw-total-card" class="text-center">
+                        <span class="text-[9px] text-zinc-500 block uppercase tracking-wider font-extrabold">Total Counted</span>
+                        <span id="pw-grand-total" class="font-extrabold text-sm text-zinc-200 mt-1 block tabular-nums">$0.00</span>
+                    </div>
+                    <div id="pw-safe-drop-card" class="text-center border-l border-zinc-800">
+                        <span class="text-[9px] text-rose-400 block uppercase tracking-wider font-extrabold">Safe Drop</span>
+                        <span id="pw-safe-drop" class="font-extrabold text-sm text-rose-400 mt-1 block tabular-nums">$0.00</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Action Triggers -->
+            <div class="p-4 border-t border-zinc-800 bg-zinc-950 flex gap-2.5 sm:gap-3">
+                <button type="button" onclick="closePaperworkSheet()" class="flex-1 bg-zinc-900 border border-zinc-800 text-zinc-400 hover:bg-zinc-800 font-bold py-3 px-2 rounded-xl text-xs whitespace-nowrap transition-all active:scale-[0.98]">
+                    Go Back & Edit
+                </button>
+                <button id="pw-submit-btn" type="button" onclick="confirmAndLog()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 px-2 rounded-xl text-xs whitespace-nowrap transition-all shadow-lg active:scale-[0.98]">
+                    Confirm & Log Shift
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reset Confirmation Modal -->
+    <div id="reset-modal" onclick="if(event.target===this) hideResetConfirmation()" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 max-w-sm w-full p-6 rounded-2xl shadow-2xl">
+            <div class="text-rose-500 bg-rose-950/30 border border-rose-900 w-12 h-12 rounded-xl flex items-center justify-center text-xl mb-4">
+                <i class="fa-solid fa-circle-exclamation"></i>
+            </div>
+            <h3 id="reset-modal-title" class="font-bold text-zinc-100 text-base mb-1">Clear Current Count?</h3>
+            <p id="reset-modal-desc" class="text-zinc-400 text-xs mb-6">This will reset all values in the active calculator back to zero and clear its auto-saved draft.</p>
+            <div class="flex gap-3">
+                <button type="button" onclick="hideResetConfirmation()" class="flex-1 bg-zinc-950 border border-zinc-800 text-zinc-400 hover:bg-zinc-900 font-bold py-2.5 px-4 rounded-xl text-xs transition-all">Cancel</button>
+                <button type="button" onclick="resetCurrentMode()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition-all shadow active:scale-95">Reset Count</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Feedback Toast Container -->
+    <div id="toast" class="fixed bottom-6 left-4 right-4 sm:left-auto sm:right-6 max-w-sm mx-auto sm:mx-0 bg-zinc-900 border border-zinc-800 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center justify-center sm:justify-start gap-2.5 translate-y-20 opacity-0 transition-all duration-300 pointer-events-none z-50">
+        <div class="text-emerald-400 shrink-0" id="toast-icon">
+            <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <span id="toast-text" class="text-xs font-bold leading-snug">Saved successfully!</span>
+    </div>
+
+    <!-- History Drawer -->
+    <div id="history-drawer" onclick="if(event.target===this) toggleHistory()" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex justify-end">
+        <div class="bg-zinc-900 border-l border-zinc-800 w-full max-w-md h-full flex flex-col shadow-2xl transition-transform transform translate-x-full duration-300">
+            <div class="p-4 border-b border-zinc-800 flex justify-between items-center bg-zinc-950">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-history text-emerald-500 text-sm"></i>
+                    <h3 class="font-bold text-zinc-200 text-sm">Shift Records Log</h3>
+                </div>
+                <button type="button" onclick="toggleHistory()" class="text-zinc-400 hover:text-zinc-200 p-2 rounded-lg hover:bg-zinc-800 transition-all">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4 space-y-3" id="history-list">
+                <!-- Log cards injected dynamically -->
+            </div>
+
+            <div class="p-4 border-t border-zinc-800 bg-zinc-950 flex gap-3">
+                <button id="clear-history-btn" type="button" onclick="clearAllHistory()" class="w-full border border-rose-900/60 hover:bg-rose-950/30 text-rose-400 font-bold py-3 rounded-xl text-xs transition-all active:scale-95">
+                    Delete All History Logs
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. PWA BOOTSTRAP (Manifest, Icon, Offline SW)
+        // ==========================================
+        let deferredInstallPrompt = null;
+
+        function initPWA() {
+            // Custom OLED Emerald App Icon SVG
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+                <rect width="512" height="512" rx="112" fill="#000000"/>
+                <rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="#10b981" stroke-width="18"/>
+                <text x="256" y="335" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="250" fill="#10b981" text-anchor="middle">$</text>
+            </svg>`;
+            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+            const appleIconEl = document.getElementById('apple-touch-icon');
+            const favIconEl = document.getElementById('favicon-icon');
+            if (appleIconEl) appleIconEl.href = iconUrl;
+            if (favIconEl) favIconEl.href = iconUrl;
+
+            // Dynamic Web App Manifest
+            const manifestObj = {
+                name: "Teal's Calculator",
+                short_name: "Teal's Calc",
+                description: "OLED Till & Safe Cash Counter",
+                start_url: window.location.href,
+                display: "standalone",
+                orientation: "portrait",
+                background_color: "#000000",
+                theme_color: "#000000",
+                icons: [
+                    {
+                        src: iconUrl,
+                        sizes: "512x512",
+                        type: "image/svg+xml",
+                        purpose: "any maskable"
+                    }
+                ]
+            };
+
+            try {
+                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                const manifestUrl = URL.createObjectURL(manifestBlob);
+                document.getElementById('pwa-manifest').href = manifestUrl;
+            } catch (e) {
+                console.warn("Manifest generation skipped:", e);
+            }
+
+            // Capture native install prompt if supported
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                const installBtn = document.getElementById('install-pwa-btn');
+                if (installBtn) {
+                    installBtn.classList.remove('hidden');
+                    installBtn.classList.add('flex');
+                }
+            });
+        }
+
+        function triggerPwaInstall() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            deferredInstallPrompt.userChoice.then(() => {
+                deferredInstallPrompt = null;
+                const installBtn = document.getElementById('install-pwa-btn');
+                if (installBtn) installBtn.classList.add('hidden');
+            });
+        }
+
+        // ==========================================
+        // 2. DATA SCHEMAS & UNIFIED STATE ENGINE
+        // ==========================================
+        const FLOAT_TARGET = 300.00;
+        const STORAGE_KEYS = {
+            HISTORY: 'tillflow_history',
+            LIVE_DRAFT: 'tillflow_live_draft_v2'
+        };
+
+        const SCHEMA = {
+            till: [
+                {
+                    title: 'Coins', icon: 'fa-coins', accent: 'text-amber-500', text: 'text-amber-400',
+                    items: [
+                        { id: 'c1', val: 0.01, label: 'Pennies' },
+                        { id: 'c5', val: 0.05, label: 'Nickels' },
+                        { id: 'c10', val: 0.10, label: 'Dimes' },
+                        { id: 'c25', val: 0.25, label: 'Quarters' }
+                    ]
+                },
+                {
+                    title: 'Rolls', icon: 'fa-cubes', accent: 'text-blue-400', text: 'text-blue-400', isSingleRollRow: true,
+                    items: [
+                        { id: 'r_combined', val: 1.00, label: 'Rolls' }
+                    ]
+                },
+                {
+                    title: 'Bills', icon: 'fa-money-bill', accent: 'text-green-500', text: 'text-green-500',
+                    items: [
+                        { id: 'b1', val: 1.00, label: 'Ones' },
+                        { id: 'b5', val: 5.00, label: 'Fives' },
+                        { id: 'b10', val: 10.00, label: 'Tens' },
+                        { id: 'b20', val: 20.00, label: 'Twenties' },
+                        { id: 'b50', val: 50.00, label: 'Fifties' },
+                        { id: 'b100', val: 100.00, label: 'Hundreds' }
+                    ]
+                },
+                {
+                    title: 'Uncommon', icon: 'fa-vault', accent: 'text-purple-400', text: 'text-purple-400',
+                    items: [
+                        { id: 'c50', val: 0.50, label: 'Half Dollars' },
+                        { id: 'c100', val: 1.00, label: 'Dollar Coins' },
+                        { id: 'b2', val: 2.00, label: 'Twos' }
+                    ]
+                }
+            ],
+            safe: [
+                {
+                    title: 'Coins', icon: 'fa-coins', accent: 'text-amber-500', text: 'text-amber-400',
+                    items: [
+                        { id: 's_p', val: 0.50, label: 'Pennies' },
+                        { id: 's_n', val: 2.00, label: 'Nickels' },
+                        { id: 's_d', val: 5.00, label: 'Dimes' },
+                        { id: 's_q', val: 10.00, label: 'Quarters' }
+                    ]
+                },
+                {
+                    title: 'Bundles', icon: 'fa-paperclip', accent: 'text-blue-400', text: 'text-blue-400',
+                    items: [
+                        { id: 's_b1_bundle', val: 25.00, label: '$1 Bundles' },
+                        { id: 's_b5_bundle', val: 100.00, label: '$5 Bundles' },
+                        { id: 's_b10_bundle', val: 100.00, label: '$10 Bundles' }
+                    ]
+                },
+                {
+                    title: 'Bills', icon: 'fa-money-bill', accent: 'text-green-500', text: 'text-green-500',
+                    items: [
+                        { id: 's_b1', val: 1.00, label: 'Ones' },
+                        { id: 's_b5', val: 5.00, label: 'Fives' },
+                        { id: 's_b10', val: 10.00, label: 'Tens' },
+                        { id: 's_b20', val: 20.00, label: 'Twenties' },
+                        { id: 's_b50', val: 50.00, label: 'Fifties' },
+                        { id: 's_b100', val: 100.00, label: 'Hundreds' }
+                    ]
+                }
+            ]
+        };
+
+        // Single Source of Truth State
+        const appState = {
+            mode: 'till',
+            selectedId: {
+                till: 'c1',
+                safe: 's_p'
+            },
+            buffer: {
+                till: '',
+                safe: ''
+            },
+            counts: {
+                till: {},
+                safe: {}
+            }
+        };
+
+        let activePaperworkBreakdown = null;
+        let isLoggingShift = false;
+
+        // Precision currency rounding helper to prevent IEEE-754 float drift
+        function roundCurrency(num) {
+            return Math.round((Number(num) + Number.EPSILON) * 100) / 100;
+        }
+
+        // ==========================================
+        // 3. SAFE STORAGE & LIVE AUTO-SAVE ENGINE
+        // ==========================================
+        const memoryStorage = {};
+        const storage = {
+            get(key) {
+                try { return localStorage.getItem(key); } catch (e) { return memoryStorage[key] || null; }
+            },
+            set(key, val) {
+                try { localStorage.setItem(key, val); } catch (e) { memoryStorage[key] = val; }
+            },
+            remove(key) {
+                try { localStorage.removeItem(key); } catch (e) { delete memoryStorage[key]; }
+            }
+        };
+
+        function saveLiveDraft() {
+            const payload = {
+                mode: appState.mode,
+                selectedId: appState.selectedId,
+                counts: appState.counts,
+                updatedAt: Date.now()
+            };
+            storage.set(STORAGE_KEYS.LIVE_DRAFT, JSON.stringify(payload));
+
+            const badge = document.getElementById('autosave-badge');
+            if (badge) {
+                badge.classList.remove('opacity-40');
+                badge.classList.add('opacity-100', 'scale-125');
+                setTimeout(() => {
+                    badge.classList.remove('opacity-100', 'scale-125');
+                    badge.classList.add('opacity-40');
+                }, 400);
+            }
+        }
+
+        function loadLiveDraft() {
+            try {
+                const raw = storage.get(STORAGE_KEYS.LIVE_DRAFT);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.counts) {
+                    appState.counts.till = parsed.counts.till || {};
+                    appState.counts.safe = parsed.counts.safe || {};
+                    if (parsed.selectedId) {
+                        appState.selectedId.till = parsed.selectedId.till || 'c1';
+                        appState.selectedId.safe = parsed.selectedId.safe || 's_p';
+                    }
+                    if (parsed.mode === 'till' || parsed.mode === 'safe') {
+                        appState.mode = parsed.mode;
+                    }
+                    return true;
+                }
+            } catch (e) {
+                console.warn("Failed to restore live draft:", e);
+            }
+            return false;
+        }
+
+        // ==========================================
+        // 4. SCHEMA HELPERS
+        // ==========================================
+        function getModeSections(mode = appState.mode) {
+            return SCHEMA[mode] || [];
+        }
+
+        function getAllItems(mode = appState.mode) {
+            return getModeSections(mode).flatMap(sec => sec.items);
+        }
+
+        function getOrderedIds(mode = appState.mode) {
+            return getAllItems(mode).map(item => item.id);
+        }
+
+        function getItemById(id, mode = appState.mode) {
+            for (const sec of getModeSections(mode)) {
+                const found = sec.items.find(i => i.id === id);
+                if (found) return { ...found, colorClass: sec.text };
+            }
+            return null;
+        }
+
+        function getColorClassForId(id) {
+            const mode = id.startsWith('s_') ? 'safe' : 'till';
+            const item = getItemById(id, mode);
+            return item ? item.colorClass : 'text-zinc-100';
+        }
+
+        // ==========================================
+        // 5. INITIALIZATION & MODE SWITCHING
+        // ==========================================
+        window.onload = function() {
+            initPWA();
+            const restored = loadLiveDraft();
+            setupKeyboardInput();
+            loadHistory();
+            setMode(appState.mode, false);
+
+            // Notify user if an active mid-shift count was restored
+            if (restored) {
+                const hasTillData = Object.values(appState.counts.till).some(v => v > 0);
+                const hasSafeData = Object.values(appState.counts.safe).some(v => v > 0);
+                if (hasTillData || hasSafeData) {
+                    showToast("Restored active count", "info");
+                }
+            }
+        };
+
+        function setMode(mode, shouldSave = true) {
+            appState.mode = mode;
+            const tillBtn = document.getElementById('mode-till-btn');
+            const safeBtn = document.getElementById('mode-safe-btn');
+            const labelLeft = document.getElementById('stat-total-label');
+            const rightBox = document.getElementById('stat-drop-box');
+            const divider = document.getElementById('stat-divider');
+
+            const activeClasses = "flex-1 py-1.5 rounded-lg transition-all text-center text-emerald-400 bg-zinc-900 border border-zinc-800 active:scale-[0.98]";
+            const inactiveClasses = "flex-1 py-1.5 rounded-lg transition-all text-center text-zinc-500 hover:text-zinc-300 active:scale-[0.98]";
+
+            if (mode === 'till') {
+                tillBtn.className = activeClasses;
+                safeBtn.className = inactiveClasses;
+                labelLeft.innerText = "Total";
+                rightBox.classList.remove('hidden');
+                divider.classList.remove('hidden');
+            } else {
+                safeBtn.className = activeClasses;
+                tillBtn.className = inactiveClasses;
+                labelLeft.innerText = "Safe Total";
+                rightBox.classList.add('hidden');
+                divider.classList.add('hidden');
+            }
+
+            renderTable();
+            updateHeaderTotals();
+
+            const defaultId = mode === 'till' ? 'c1' : 's_p';
+            const targetId = appState.selectedId[mode] || defaultId;
+            selectRow(targetId, false);
+
+            if (shouldSave) saveLiveDraft();
+        }
+
+        // ==========================================
+        // 6. TABLE RENDERING & SELECTION
+        // ==========================================
+        function renderTable() {
+            const tableBody = document.getElementById('unified-table-body');
+            tableBody.innerHTML = '';
+
+            const mode = appState.mode;
+            const sections = getModeSections(mode);
+            const currentCounts = appState.counts[mode];
+
+            sections.forEach(sec => {
+                if (sec.isSingleRollRow) {
+                    const item = sec.items[0];
+                    const amt = Number(currentCounts[item.id]) || 0;
+                    const row = document.createElement('tr');
+                    row.id = `row-${item.id}`;
+                    row.className = "hover:bg-zinc-900/30 cursor-pointer transition-all duration-150 h-10";
+                    row.onclick = () => { selectRow(item.id); };
+
+                    row.innerHTML = `
+                        <td class="p-2 pl-3.5 align-middle h-10">
+                            <div class="flex items-center space-x-2">
+                                <span class="text-xs text-blue-400 shrink-0"><i class="fa-solid ${sec.icon}"></i></span>
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-blue-400 truncate">ROLLS</span>
+                            </div>
+                        </td>
+                        <td class="p-2 text-center align-middle h-10"></td>
+                        <td class="p-2 text-center align-middle h-10">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400 block">TOTAL:</span>
+                        </td>
+                        <td class="p-2 text-center align-middle h-10">
+                            <span id="total-val-${item.id}" class="text-xs font-bold text-zinc-100 block tabular-nums">$${amt.toFixed(2)}</span>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                    return;
+                }
+
+                // Category Header Row
+                const categoryRow = document.createElement('tr');
+                categoryRow.className = "bg-black text-[10px] font-extrabold tracking-wider uppercase h-10";
+                categoryRow.innerHTML = `
+                    <td class="p-2 pl-3 text-left align-middle h-10 truncate">
+                        <span class="${sec.accent} flex items-center gap-2">
+                            <i class="fa-solid ${sec.icon} text-[11px] shrink-0"></i>
+                            <span class="truncate">${sec.title.toUpperCase()}</span>
+                        </span>
+                    </td>
+                    <td class="p-2 text-center align-middle text-emerald-400 h-10 whitespace-nowrap">Unit Value</td>
+                    <td class="p-2 text-center align-middle text-emerald-400 h-10 whitespace-nowrap">Quantity</td>
+                    <td class="p-2 text-center align-middle text-emerald-400 h-10 whitespace-nowrap">Total</td>
+                `;
+                tableBody.appendChild(categoryRow);
+
+                // Denomination Rows
+                sec.items.forEach(item => {
+                    const qty = Number(currentCounts[item.id]) || 0;
+                    const lineTotal = qty * item.val;
+
+                    const row = document.createElement('tr');
+                    row.id = `row-${item.id}`;
+                    row.className = "hover:bg-zinc-900/30 cursor-pointer transition-all duration-150 h-10";
+                    row.onclick = () => { selectRow(item.id); };
+
+                    row.innerHTML = `
+                        <td class="p-2 pl-3.5 align-middle h-10 truncate">
+                            <span class="text-xs font-semibold text-zinc-200">${item.label}</span>
+                        </td>
+                        <td class="p-2 text-center align-middle h-10">
+                            <span class="text-xs font-medium text-zinc-100 tabular-nums">$${item.val.toFixed(2)}</span>
+                        </td>
+                        <td class="p-2 text-center align-middle h-10">
+                            <span id="qty-display-${item.id}" class="text-xs font-black text-zinc-100 tabular-nums">${qty}</span>
+                        </td>
+                        <td class="p-2 text-center align-middle h-10">
+                            <span id="total-val-${item.id}" class="text-xs font-bold text-zinc-100 tabular-nums">$${lineTotal.toFixed(2)}</span>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            });
+        }
+
+        function selectRow(id, shouldSave = true) {
+            const mode = appState.mode;
+            const prevId = appState.selectedId[mode];
+            if (prevId) {
+                const prevRow = document.getElementById(`row-${prevId}`);
+                if (prevRow) prevRow.classList.remove('selected-row');
+            }
+
+            appState.selectedId[mode] = id;
+            const activeRow = document.getElementById(`row-${id}`);
+            if (activeRow) {
+                activeRow.classList.add('selected-row');
+                const container = document.getElementById('table-scroll-container');
+                if (container) {
+                    const containerRect = container.getBoundingClientRect();
+                    const rowRect = activeRow.getBoundingClientRect();
+                    const relativeTop = rowRect.top - containerRect.top + container.scrollTop;
+                    container.scrollTo({
+                        top: relativeTop - (container.clientHeight / 2) + (rowRect.height / 2),
+                        behavior: 'smooth'
+                    });
+                }
+            }
+
+            const item = getItemById(id, mode);
+            const labelEl = document.getElementById('keypad-active-denomination');
+            if (labelEl && item) {
+                labelEl.innerText = item.label;
+                labelEl.className = `text-sm font-bold uppercase tracking-wider truncate shrink-0 max-w-[42%] ${item.colorClass}`;
+            }
+
+            renderDynamicHelperBar(id);
+            appState.buffer[mode] = '';
+            updateBufferDisplay();
+
+            if (shouldSave) saveLiveDraft();
+        }
+
+        // ==========================================
+        // 7. DYNAMIC HELPER BARS & MACROS
+        // ==========================================
+        function renderDynamicHelperBar(id) {
+            const wrapper = document.getElementById('dynamic-helper-wrapper');
+            if (!wrapper) return;
+
+            const buttons = [];
+
+            if (appState.mode === 'till') {
+                const isCoin = ['c1', 'c5', 'c10', 'c25'].includes(id);
+                const isRoll = id === 'r_combined';
+                const isSupportedBill = ['b1', 'b5', 'b10', 'b20'].includes(id);
+
+                if (isCoin) {
+                    buttons.push({
+                        text: '* 3 +',
+                        onclick: 'applyMultiplyMacro(3)',
+                        classes: 'bg-black hover:bg-zinc-900/40 border border-amber-800 text-amber-400 font-mono font-bold'
+                    });
+                    if (id === 'c25') {
+                        buttons.push({
+                            text: '* 4 +',
+                            onclick: 'applyMultiplyMacro(4)',
+                            classes: 'bg-black hover:bg-zinc-900/40 border border-amber-800 text-amber-400 font-mono font-bold'
+                        });
+                    }
+                } else if (isRoll) {
+                    buttons.push({
+                        text: '$35.00',
+                        onclick: 'submitCombinedRoll(35.00)',
+                        classes: 'bg-black hover:bg-zinc-900/40 border border-blue-800 text-blue-300 font-sans font-bold'
+                    });
+                    buttons.push({
+                        text: '$35.50',
+                        onclick: 'submitCombinedRoll(35.50)',
+                        classes: 'bg-black hover:bg-zinc-900/40 border border-blue-800 text-blue-300 font-sans font-bold'
+                    });
+                } else if (isSupportedBill) {
+                    if (id === 'b1') {
+                        buttons.push({
+                            text: '+25',
+                            onclick: 'applyTillBundleMacro(25)',
+                            classes: 'bg-black hover:bg-zinc-900/40 border border-green-800 text-green-400 font-bold'
+                        });
+                        buttons.push({
+                            text: '+50',
+                            onclick: 'applyTillBundleMacro(50)',
+                            classes: 'bg-black hover:bg-zinc-900/40 border border-green-800 text-green-400 font-bold'
+                        });
+                    } else {
+                        const addVal = id === 'b10' ? 10 : (id === 'b20' ? 25 : 20);
+                        buttons.push({
+                            text: `+${addVal}`,
+                            onclick: `applyTillBundleMacro(${addVal})`,
+                            classes: 'bg-black hover:bg-zinc-900/40 border border-green-800 text-green-400 font-bold'
+                        });
+                    }
+                }
+            } else {
+                // Safe Mode Helpers
+                const isCoin = ['s_p', 's_n', 's_d', 's_q'].includes(id);
+                const isB5orB10Bundle = ['s_b5_bundle', 's_b10_bundle'].includes(id);
+                const isB1Bundle = id === 's_b1_bundle';
+
+                if (isCoin) {
+                    const baseQty = (id === 's_n' || id === 's_d') ? 20 : 40;
+                    buttons.push(
+                        { text: `${baseQty}`, onclick: `setBufferBase(${baseQty})`, classes: 'bg-black hover:bg-zinc-900/40 border border-amber-800 text-amber-400 font-bold' },
+                        { text: '-', onclick: `appendOperator('-')`, classes: 'bg-black hover:bg-zinc-900/40 border border-amber-800 text-amber-400 font-bold' },
+                        { text: '+', onclick: `appendOperator('+')`, classes: 'bg-black hover:bg-zinc-900/40 border border-amber-800 text-amber-400 font-bold' }
+                    );
+                } else if (isB5orB10Bundle) {
+                    buttons.push(
+                        { text: '10', onclick: `setBufferBase(10)`, classes: 'bg-black hover:bg-zinc-900/40 border border-blue-800 text-blue-400 font-bold' },
+                        { text: '-', onclick: `appendOperator('-')`, classes: 'bg-black hover:bg-zinc-900/40 border border-blue-800 text-blue-400 font-bold' },
+                        { text: '+', onclick: `appendOperator('+')`, classes: 'bg-black hover:bg-zinc-900/40 border border-blue-800 text-blue-400 font-bold' }
+                    );
+                } else if (isB1Bundle) {
+                    buttons.push({
+                        text: '* 4 +',
+                        onclick: 'applyMultiplyMacro(4)',
+                        classes: 'bg-black hover:bg-zinc-900/40 border border-blue-800 text-blue-400 font-mono font-bold'
+                    });
+                }
+            }
+
+            buttons.push({
+                text: '<i class="fa-solid fa-file-invoice-dollar mr-1.5"></i> Save & Close',
+                onclick: 'openPaperworkSheet()',
+                isPrimary: true,
+                classes: 'border border-emerald-800 text-emerald-400 bg-black hover:bg-zinc-900/40 font-bold transition-all'
+            });
+
+            wrapper.innerHTML = buttons.map(btn => {
+                const flexClass = btn.isPrimary ? 'flex-[1.45]' : 'flex-1';
+                return `<button type="button" onclick="${btn.onclick}" class="${btn.classes} ${flexClass} h-10 px-2 rounded-xl text-xs whitespace-nowrap flex items-center justify-center transition-all active:scale-95 shadow-sm">${btn.text}</button>`;
+            }).join('');
+        }
+
+        // ==========================================
+        // 8. KEYPAD & MATH ENGINE
+        // ==========================================
+        function applyMultiplyMacro(multiplier) {
+            const mode = appState.mode;
+            let buf = appState.buffer[mode];
+            if (buf === '') buf = '0';
+            const lastChar = buf.slice(-1);
+            if (['*', '+', '-', '.'].includes(lastChar)) return;
+            appState.buffer[mode] = `${buf}*${multiplier}+`;
+            updateBufferDisplay();
+        }
+
+        function applyTillBundleMacro(qtyAdd) {
+            const buf = appState.buffer.till;
+            if (buf === '') {
+                appState.buffer.till = `${qtyAdd}+`;
+            } else {
+                const lastChar = buf.slice(-1);
+                appState.buffer.till = ['+', '-', '*', '.'].includes(lastChar) ? `${buf}${qtyAdd}` : `${buf}+${qtyAdd}`;
+            }
+            updateBufferDisplay();
+        }
+
+        function setBufferBase(qty) {
+            appState.buffer[appState.mode] = String(qty);
+            updateBufferDisplay();
+        }
+
+        function appendOperator(op) {
+            const mode = appState.mode;
+            const buf = appState.buffer[mode];
+            if (buf === '') return;
+            const lastChar = buf.slice(-1);
+            appState.buffer[mode] = ['+', '-', '*', '.'].includes(lastChar) ? (buf.slice(0, -1) + op) : (buf + op);
+            updateBufferDisplay();
+        }
+
+        function submitCombinedRoll(amount) {
+            if (appState.mode !== 'till' || appState.selectedId.till !== 'r_combined') return;
+            appState.counts.till['r_combined'] = amount;
+            
+            const lineTotalEl = document.getElementById('total-val-r_combined');
+            if (lineTotalEl) lineTotalEl.innerText = `$${amount.toFixed(2)}`;
+            
+            updateHeaderTotals();
+            saveLiveDraft();
+            showToast(`Rolls set to $${amount.toFixed(2)}`);
+
+            const activeRow = document.getElementById('row-r_combined');
+            if (activeRow) {
+                activeRow.classList.add('bg-blue-950/40');
+                setTimeout(() => activeRow.classList.remove('bg-blue-950/40'), 300);
+            }
+
+            appState.buffer.till = '';
+            updateBufferDisplay();
+            setTimeout(() => navigate(1), 110);
+        }
+
+        function keypadPress(val) {
+            const mode = appState.mode;
+            const id = appState.selectedId[mode];
+            if (!id) return;
+
+            let buf = appState.buffer[mode];
+
+            // Prevent multiple decimals in the current number segment and auto-prefix '0.'
+            if (val === '.') {
+                const segments = buf.split(/[+\-*]/);
+                const currentSeg = segments[segments.length - 1];
+                if (currentSeg.includes('.')) return;
+                if (currentSeg === '') {
+                    buf += '0.';
+                    if (buf.length <= 25) {
+                        appState.buffer[mode] = buf;
+                        updateBufferDisplay();
+                    }
+                    return;
+                }
+            }
+
+            if (['*', '+', '-'].includes(val)) {
+                appendOperator(val);
+                return;
+            }
+
+            if (buf === '0' && val !== '.') {
+                buf = val;
+            } else {
+                buf += val;
+            }
+
+            if (buf.length > 25) buf = buf.slice(0, 25);
+            appState.buffer[mode] = buf;
+            updateBufferDisplay();
+        }
+
+        function keypadAction(action) {
+            const mode = appState.mode;
+            if (action === 'clear') {
+                appState.buffer[mode] = '';
+            } else if (action === 'backspace') {
+                appState.buffer[mode] = appState.buffer[mode].slice(0, -1);
+            } else if (action === 'nav-next') {
+                navigate(1);
+                return;
+            } else if (action === 'nav-prev') {
+                navigate(-1);
+                return;
+            }
+            updateBufferDisplay();
+        }
+
+        function navigate(direction) {
+            const mode = appState.mode;
+            const ids = getOrderedIds(mode);
+            if (!ids.length) return;
+            const idx = ids.indexOf(appState.selectedId[mode]);
+            let nextIdx = idx + direction;
+            if (nextIdx >= ids.length) nextIdx = 0;
+            if (nextIdx < 0) nextIdx = ids.length - 1;
+            selectRow(ids[nextIdx]);
+        }
+
+        // Standard order-of-operations math evaluator (* evaluated before + and -)
+        function evaluateExpression(expr) {
+            if (!expr) return 0;
+            const sanitized = expr.replace(/[^0-9.+\-*]/g, '').replace(/[+\-*.]+$/, '');
+            if (!sanitized) return 0;
+
+            // Split into additive/subtractive terms safely (handles chained subtractions like 40-5-5)
+            const tokens = sanitized.split(/([+-])/);
+            let total = 0;
+            let sign = 1;
+
+            for (const token of tokens) {
+                if (!token) continue;
+                if (token === '+') {
+                    sign = 1;
+                } else if (token === '-') {
+                    sign = -1;
+                } else {
+                    const factors = token.split('*');
+                    let product = 1;
+                    for (const f of factors) {
+                        const num = parseFloat(f);
+                        product *= isNaN(num) ? 0 : num;
+                    }
+                    total += sign * product;
+                }
+            }
+            return roundCurrency(total);
+        }
+
+        function updateBufferDisplay() {
+            const mode = appState.mode;
+            const id = appState.selectedId[mode];
+            const buf = appState.buffer[mode];
+            const item = getItemById(id, mode);
+
+            const displayEl = document.getElementById('keypad-buffer-display');
+            const submitQtyBtn = document.getElementById('submit-qty-btn');
+            const previewQtyLabel = document.getElementById('preview-qty-label');
+            const previewValLabel = document.getElementById('preview-val-label');
+            const evalPreview = document.getElementById('keypad-eval-preview');
+
+            const isRollCombined = (mode === 'till' && id === 'r_combined');
+            const unitVal = item ? item.val : 0;
+
+            if (submitQtyBtn) {
+                if (isRollCombined) {
+                    submitQtyBtn.disabled = true;
+                    submitQtyBtn.className = "bg-black border border-zinc-900 text-zinc-600 rounded-xl font-bold text-xs h-10 flex items-center justify-center opacity-50 cursor-not-allowed";
+                } else {
+                    submitQtyBtn.disabled = false;
+                    submitQtyBtn.className = "key-active bg-amber-950/40 hover:bg-amber-900/30 border border-amber-800 text-amber-400 rounded-xl font-bold text-xs h-10 flex items-center justify-center transition-all";
+                }
+            }
+
+            if (buf === '') {
+                displayEl.innerHTML = '0';
+                evalPreview.classList.add('hidden');
+                const savedVal = Number(appState.counts[mode][id]) || 0;
+
+                if (isRollCombined) {
+                    previewQtyLabel.innerText = '—';
+                    previewValLabel.innerText = `$${savedVal.toFixed(2)}`;
+                } else {
+                    previewQtyLabel.innerText = `${savedVal} Qty`;
+                    previewValLabel.innerText = `$${(savedVal * unitVal).toFixed(2)}`;
+                }
+                return;
+            }
+
+            // Styled operator rendering
+            displayEl.innerHTML = buf.replace(/([+\-*])/g, (op) => {
+                if (op === '+') return ' <span class="text-emerald-500">+</span> ';
+                if (op === '-') return ' <span class="text-rose-500">-</span> ';
+                if (op === '*') return ' <span class="text-emerald-500">*</span> ';
+                return op;
+            });
+
+            const hasFormula = /[+\-*]/.test(buf);
+            const resolved = Math.max(0, evaluateExpression(buf));
+
+            if (hasFormula) {
+                evalPreview.innerText = `= ${Number.isInteger(resolved) ? resolved : resolved.toFixed(2)}`;
+                evalPreview.classList.remove('hidden');
+            } else {
+                evalPreview.classList.add('hidden');
+            }
+
+            if (isRollCombined) {
+                previewQtyLabel.innerText = '—';
+                previewValLabel.innerText = `$${resolved.toFixed(2)}`;
+            } else {
+                const qty = Math.round(resolved);
+                previewQtyLabel.innerText = `${qty} Qty`;
+                previewValLabel.innerText = `$${(qty * unitVal).toFixed(2)}`;
+            }
+        }
+
+        function submitBuffer(submitType) {
+            const mode = appState.mode;
+            const id = appState.selectedId[mode];
+            const buf = appState.buffer[mode];
+            if (!id) return;
+
+            const isRollCombined = (mode === 'till' && id === 'r_combined');
+            if (isRollCombined && submitType === 'qty') {
+                submitType = 'val';
+            }
+
+            // If buffer is empty, confirm existing value and advance smoothly to next row
+            if (buf === '') {
+                setTimeout(() => navigate(1), 90);
+                return;
+            }
+
+            const item = getItemById(id, mode);
+            const resolved = evaluateExpression(buf);
+
+            if (isRollCombined) {
+                const finalAmt = roundCurrency(Math.max(0, resolved));
+                appState.counts.till[id] = finalAmt;
+                const totalEl = document.getElementById(`total-val-${id}`);
+                if (totalEl) totalEl.innerText = `$${finalAmt.toFixed(2)}`;
+            } else {
+                let targetQty = 0;
+                if (submitType === 'qty') {
+                    const cleanQty = Math.max(0, resolved);
+                    if (Math.abs(cleanQty - Math.round(cleanQty)) > 0.001) {
+                        showToast("Quantities must be a whole number", "info");
+                        return;
+                    }
+                    targetQty = Math.round(cleanQty);
+                } else {
+                    const cleanAmt = Math.max(0, resolved);
+                    const exactUnits = roundCurrency(cleanAmt / item.val);
+                    if (Math.abs(exactUnits - Math.round(exactUnits)) > 0.001) {
+                        showToast(`$${cleanAmt.toFixed(2)} isn't a multiple of $${item.val.toFixed(2)}`, "info");
+                        return;
+                    }
+                    targetQty = Math.round(exactUnits);
+                }
+                appState.counts[mode][id] = targetQty;
+
+                const qtyEl = document.getElementById(`qty-display-${id}`);
+                const totalEl = document.getElementById(`total-val-${id}`);
+                if (qtyEl) qtyEl.innerText = targetQty;
+                if (totalEl) totalEl.innerText = `$${(targetQty * item.val).toFixed(2)}`;
+            }
+
+            appState.buffer[mode] = '';
+            updateHeaderTotals();
+            updateBufferDisplay();
+            saveLiveDraft();
+
+            const activeRow = document.getElementById(`row-${id}`);
+            if (activeRow) {
+                activeRow.classList.add('bg-emerald-950/40');
+                setTimeout(() => activeRow.classList.remove('bg-emerald-950/40'), 280);
+            }
+
+            setTimeout(() => navigate(1), 90);
+        }
+
+        function updateHeaderTotals() {
+            const mode = appState.mode;
+            const items = getAllItems(mode);
+            const counts = appState.counts[mode];
+
+            let runningTotal = 0;
+            items.forEach(item => {
+                const count = Number(counts[item.id]) || 0;
+                runningTotal = roundCurrency(runningTotal + (count * item.val));
+            });
+
+            document.getElementById('stat-total').innerText = `$${runningTotal.toFixed(2)}`;
+            if (mode === 'till') {
+                const dropVal = roundCurrency(Math.max(0, runningTotal - FLOAT_TARGET));
+                document.getElementById('stat-drop').innerText = `$${dropVal.toFixed(2)}`;
+            }
+        }
+
+        // ==========================================
+        // 9. PAPERWORK & FLOAT ALLOCATION LOGIC
+        // ==========================================
+        function openPaperworkSheet() {
+            if (appState.mode === 'safe') {
+                openSafePaperworkSheet();
+            } else {
+                openTillPaperworkSheet();
+            }
+        }
+
+        function openSafePaperworkSheet() {
+            const items = getAllItems('safe');
+            const counts = appState.counts.safe;
+
+            let totalCoins = 0, totalOnes = 0, totalFives = 0, totalTens = 0;
+            let totalTwenties = 0, totalFifties = 0, totalHundreds = 0;
+            const countedMap = {};
+
+            items.forEach(item => {
+                const qty = Number(counts[item.id]) || 0;
+                countedMap[item.id] = qty;
+                const val = qty * item.val;
+
+                if (['s_p', 's_n', 's_d', 's_q'].includes(item.id)) totalCoins += val;
+                else if (item.id === 's_b1' || item.id === 's_b1_bundle') totalOnes += val;
+                else if (item.id === 's_b5' || item.id === 's_b5_bundle') totalFives += val;
+                else if (item.id === 's_b10' || item.id === 's_b10_bundle') totalTens += val;
+                else if (item.id === 's_b20') totalTwenties += val;
+                else if (item.id === 's_b50') totalFifties += val;
+                else if (item.id === 's_b100') totalHundreds += val;
+            });
+
+            const grandTotal = totalCoins + totalOnes + totalFives + totalTens + totalTwenties + totalFifties + totalHundreds;
+
+            if (grandTotal === 0) {
+                showToast("Cannot save empty safe count!", "info");
+                return;
+            }
+
+            activePaperworkBreakdown = {
+                isSafe: true,
+                grandTotalCounted: grandTotal,
+                grandTotalDropped: 0,
+                grandTotalFloat: grandTotal,
+                countedMap,
+                consolidated: {
+                    totalCoins, totalOnes, totalFives, totalTens,
+                    totalTwenties, totalFifties, totalHundreds
+                }
+            };
+
+            configureModalLayout(true, false);
+            renderSafePaperworkRows(activePaperworkBreakdown);
+            document.getElementById('paperwork-modal').classList.remove('hidden');
+        }
+
+        function renderSafePaperworkRows(breakdown) {
+            const tbody = document.getElementById('paperwork-table-body');
+            tbody.innerHTML = '';
+
+            const rows = [
+                { label: 'Coins', val: breakdown.consolidated?.totalCoins ?? 0, color: 'text-amber-400' },
+                { label: 'Ones', val: breakdown.consolidated?.totalOnes ?? 0, color: 'text-green-500' },
+                { label: 'Fives', val: breakdown.consolidated?.totalFives ?? 0, color: 'text-green-500' },
+                { label: 'Tens', val: breakdown.consolidated?.totalTens ?? 0, color: 'text-green-500' },
+                { label: 'Twenties', val: breakdown.consolidated?.totalTwenties ?? 0, color: 'text-green-500' },
+                { label: 'Fifties', val: breakdown.consolidated?.totalFifties ?? 0, color: 'text-green-500' },
+                { label: 'Hundreds', val: breakdown.consolidated?.totalHundreds ?? 0, color: 'text-green-500' }
+            ];
+
+            rows.forEach(r => {
+                if (r.val > 0) {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-zinc-900/60 transition-colors h-10";
+                    tr.innerHTML = `
+                        <td class="p-2.5 font-semibold ${r.color}">${r.label}</td>
+                        <td class="p-2.5 text-right font-bold text-zinc-200 tabular-nums" colspan="3">$${r.val.toFixed(2)}</td>
+                    `;
+                    tbody.appendChild(tr);
+                }
+            });
+
+            document.getElementById('pw-grand-total').innerText = `$${breakdown.grandTotalCounted.toFixed(2)}`;
+        }
+
+        function openTillPaperworkSheet() {
+            const items = getAllItems('till');
+            const counts = appState.counts.till;
+
+            let totalCounted = 0;
+            let totalLowCounted = 0;
+            const countedMap = {};
+
+            items.forEach(item => {
+                const qty = Number(counts[item.id]) || 0;
+                countedMap[item.id] = qty;
+                totalCounted += qty * item.val;
+
+                if (!['b20', 'b50', 'b100'].includes(item.id)) {
+                    totalLowCounted += qty * item.val;
+                }
+            });
+
+            const needsBreak = (totalCounted >= FLOAT_TARGET && totalLowCounted < FLOAT_TARGET);
+            const isShort = (totalCounted < FLOAT_TARGET);
+
+            const dropMap = {};
+            const leftMap = {};
+            items.forEach(item => {
+                dropMap[item.id] = 0;
+                leftMap[item.id] = countedMap[item.id];
+            });
+
+            configureModalLayout(false, false);
+            const warningContainer = document.getElementById('pw-warning-container');
+            const submitBtn = document.getElementById('pw-submit-btn');
+            const tableWrapper = document.getElementById('pw-table-wrapper');
+            const summaryCards = document.getElementById('pw-summary-cards');
+
+            if (isShort) {
+                warningContainer.innerHTML = `
+                    <div class="bg-rose-950/45 border border-rose-900/60 p-4 rounded-xl text-rose-300 text-xs">
+                        <div class="flex items-start gap-3">
+                            <i class="fa-solid fa-circle-exclamation text-rose-400 text-sm mt-0.5"></i>
+                            <div>
+                                <h4 class="font-bold text-sm text-rose-200">Warning: Drawer is Short</h4>
+                                <p class="mt-1 leading-relaxed text-rose-300/90">
+                                    Your total counted cash is <strong>$${totalCounted.toFixed(2)}</strong>, which is less than the required $300.00 float. No drop can be performed.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (needsBreak) {
+                let suggestedBill = "$20";
+                if (countedMap['b20'] > 0) suggestedBill = "$20";
+                else if (countedMap['b50'] > 0) suggestedBill = "$50";
+                else if (countedMap['b100'] > 0) suggestedBill = "$100";
+
+                warningContainer.innerHTML = `
+                    <div class="bg-amber-950/45 border border-amber-900/80 p-4 rounded-xl text-amber-300 text-xs">
+                        <div class="flex items-start gap-3">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-400 text-sm mt-0.5"></i>
+                            <div>
+                                <h4 class="font-bold text-sm text-amber-200">Action Required: Break a High Bill</h4>
+                                <p class="mt-1 leading-relaxed text-amber-300/90">
+                                    You cannot leave $20s, $50s, or $100s in the till float. Currently, your small bills and coins only add up to <strong>$${totalLowCounted.toFixed(2)}</strong>.
+                                </p>
+                                <p class="mt-2.5 font-semibold text-white bg-amber-900/40 px-3 py-2 rounded-lg border border-amber-800/40 inline-flex items-center gap-2">
+                                    <i class="fa-solid fa-lightbulb text-amber-300"></i> Please break a <span class="underline font-black text-amber-200">${suggestedBill}</span> bill, then click "Go Back & Edit" to enter your new counts.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                submitBtn.classList.add('hidden');
+                if (tableWrapper) tableWrapper.classList.add('hidden');
+                if (summaryCards) summaryCards.classList.add('hidden');
+            } else {
+                ['b20', 'b50', 'b100'].forEach(highId => {
+                    dropMap[highId] = countedMap[highId];
+                    leftMap[highId] = 0;
+                });
+                allocateDrop(items, countedMap, Math.max(0, totalLowCounted - FLOAT_TARGET), ['b10', 'b5', 'b2', 'b1'], dropMap, leftMap);
+            }
+
+            let grandTotalCounted = 0;
+            let grandTotalDropped = 0;
+            let grandTotalFloat = 0;
+
+            items.forEach(item => {
+                grandTotalCounted += countedMap[item.id] * item.val;
+                grandTotalDropped += dropMap[item.id] * item.val;
+                grandTotalFloat += leftMap[item.id] * item.val;
+            });
+
+            activePaperworkBreakdown = {
+                isSafe: false,
+                grandTotalCounted,
+                grandTotalDropped,
+                grandTotalFloat,
+                dropMap,
+                leftMap,
+                countedMap
+            };
+
+            renderTillPaperworkRows(activePaperworkBreakdown);
+            document.getElementById('paperwork-modal').classList.remove('hidden');
+        }
+
+        function allocateDrop(items, countedMap, targetDrop, billPriorityIds, dropMap, leftMap) {
+            if (targetDrop <= 0) return;
+
+            let targetBillDrop = Math.floor(targetDrop);
+            let remainingCoinDrop = Math.round((targetDrop - targetBillDrop) * 100) / 100;
+
+            const coinIdsDesc = ['c100', 'c50', 'c25', 'c10', 'c5', 'c1'];
+            coinIdsDesc.forEach(coinId => {
+                if (remainingCoinDrop <= 0) return;
+                const item = items.find(x => x.id === coinId);
+                if (!item) return;
+
+                const countedQty = countedMap[coinId] || 0;
+                const dropQty = Math.min(countedQty, Math.floor(Math.round((remainingCoinDrop / item.val) * 100) / 100));
+                if (dropQty > 0) {
+                    dropMap[coinId] = dropQty;
+                    leftMap[coinId] = countedQty - dropQty;
+                    remainingCoinDrop = Math.round((remainingCoinDrop - (dropQty * item.val)) * 100) / 100;
+                }
+            });
+
+            if (remainingCoinDrop > 0) {
+                targetBillDrop = roundCurrency(targetBillDrop + remainingCoinDrop);
+            }
+
+            const protectedTargets = { b10: 10, b5: 20, b1: 50 };
+            let remainingBillDrop = targetBillDrop;
+
+            // Pass 1: Drop excess above ideal float bill counts
+            billPriorityIds.forEach(billId => {
+                if (remainingBillDrop <= 0) return;
+                const item = items.find(x => x.id === billId);
+                if (!item) return;
+
+                const countedQty = countedMap[billId] || 0;
+                const protectedQty = protectedTargets[billId] || 0;
+                const available = Math.max(0, countedQty - protectedQty);
+                const dropQty = Math.min(available, Math.floor(roundCurrency(remainingBillDrop / item.val)));
+
+                if (dropQty > 0) {
+                    dropMap[billId] = dropQty;
+                    leftMap[billId] = countedQty - dropQty;
+                    remainingBillDrop = roundCurrency(remainingBillDrop - (dropQty * item.val));
+                }
+            });
+
+            // Pass 2: Pull from protected bills if needed to hit exact $300 float
+            if (remainingBillDrop > 0) {
+                billPriorityIds.forEach(billId => {
+                    if (remainingBillDrop <= 0) return;
+                    const item = items.find(x => x.id === billId);
+                    if (!item) return;
+
+                    const currentLeft = leftMap[billId];
+                    const dropQty = Math.min(currentLeft, Math.floor(roundCurrency(remainingBillDrop / item.val)));
+                    if (dropQty > 0) {
+                        dropMap[billId] += dropQty;
+                        leftMap[billId] = countedMap[billId] - dropMap[billId];
+                        remainingBillDrop = roundCurrency(remainingBillDrop - (dropQty * item.val));
+                    }
+                });
+            }
+
+            // Pass 3: Fallback to Rolls if odd cents/dollars remain unallocated
+            if (remainingBillDrop > 0 && (leftMap['r_combined'] || 0) > 0) {
+                const rollDrop = Math.min(leftMap['r_combined'], remainingBillDrop);
+                dropMap['r_combined'] = roundCurrency((dropMap['r_combined'] || 0) + rollDrop);
+                leftMap['r_combined'] = roundCurrency(leftMap['r_combined'] - rollDrop);
+                remainingBillDrop = roundCurrency(remainingBillDrop - rollDrop);
+            }
+        }
+
+        function renderTillPaperworkRows(breakdown) {
+            const tbody = document.getElementById('paperwork-table-body');
+            tbody.innerHTML = '';
+            const items = getAllItems('till');
+
+            items.forEach(item => {
+                const qty = breakdown.countedMap[item.id] || 0;
+                const totalVal = qty * item.val;
+
+                const dropQty = breakdown.dropMap[item.id] || 0;
+                const dropVal = dropQty * item.val;
+
+                const leftQty = breakdown.leftMap[item.id] || 0;
+                const leftVal = leftQty * item.val;
+
+                if (totalVal > 0 || dropVal > 0 || leftVal > 0) {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-zinc-900/60 transition-colors h-10";
+
+                    const isRoll = item.id === 'r_combined';
+                    const totalSubLabel = isRoll ? 'Combined' : `${qty} Qty`;
+                    const dropDisplayHTML = dropQty > 0 ? (isRoll ? `-$${dropVal.toFixed(2)}` : `-${dropQty}`) : '—';
+
+                    let floatSubLabel = '—';
+                    let floatAmtDisplay = '—';
+                    if (!['b20', 'b50', 'b100'].includes(item.id)) {
+                        floatSubLabel = isRoll ? 'Combined' : `${leftQty} Qty`;
+                        floatAmtDisplay = `$${leftVal.toFixed(2)}`;
+                    }
+
+                    tr.innerHTML = `
+                        <td class="p-2.5 font-semibold ${getColorClassForId(item.id)}">${item.label}</td>
+                        <td class="p-2.5 text-right tabular-nums">
+                            <div class="font-bold text-zinc-200">$${totalVal.toFixed(2)}</div>
+                            <div class="text-[10px] text-zinc-500">${totalSubLabel}</div>
+                        </td>
+                        <td class="p-2.5 text-right tabular-nums">
+                            <div class="font-bold text-rose-400">${dropDisplayHTML}</div>
+                        </td>
+                        <td class="p-2.5 text-right tabular-nums">
+                            <div class="font-bold text-emerald-400">${floatAmtDisplay}</div>
+                            <div class="text-[10px] text-zinc-500">${floatSubLabel}</div>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                }
+            });
+
+            document.getElementById('pw-grand-total').innerText = `$${breakdown.grandTotalCounted.toFixed(2)}`;
+            document.getElementById('pw-safe-drop').innerText = `$${breakdown.grandTotalDropped.toFixed(2)}`;
+        }
+
+        function configureModalLayout(isSafe, isHistoric) {
+            const scrollBody = document.getElementById('paperwork-scroll-body');
+            if (scrollBody) scrollBody.scrollTop = 0;
+
+            const tableWrapper = document.getElementById('pw-table-wrapper');
+            const summaryCards = document.getElementById('pw-summary-cards');
+            if (tableWrapper) tableWrapper.classList.remove('hidden');
+            if (summaryCards) summaryCards.classList.remove('hidden');
+
+            document.getElementById('pw-warning-container').innerHTML = '';
+            const tableHead = document.getElementById('pw-table-head-row');
+            const submitBtn = document.getElementById('pw-submit-btn');
+            const titleEl = document.getElementById('pw-modal-title');
+
+            titleEl.innerText = isSafe ? "Safe Count Summary" : "Closing Paperwork Sheet";
+
+            if (isSafe) {
+                tableHead.innerHTML = `
+                    <th class="p-3 text-left">Category</th>
+                    <th class="p-3 text-right" colspan="3">Total</th>
+                `;
+                document.getElementById('pw-safe-drop-card').classList.add('hidden');
+                document.getElementById('pw-total-card').className = "text-center col-span-2";
+                submitBtn.innerText = "Confirm & Log Safe Count";
+            } else {
+                tableHead.innerHTML = `
+                    <th class="p-3 text-left">Denomination</th>
+                    <th class="p-3 text-right">Total</th>
+                    <th class="p-3 text-right text-rose-400">Drop</th>
+                    <th class="p-3 text-right text-emerald-400">Float</th>
+                `;
+                document.getElementById('pw-safe-drop-card').classList.remove('hidden');
+                document.getElementById('pw-total-card').className = "text-center";
+                submitBtn.innerText = "Confirm & Log Shift";
+            }
+
+            if (isHistoric) {
+                submitBtn.classList.add('hidden');
+            } else {
+                submitBtn.classList.remove('hidden');
+            }
+        }
+
+        function closePaperworkSheet() {
+            document.getElementById('paperwork-modal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // 10. HISTORY LOGGING & RESETTING
+        // ==========================================
+        function confirmAndLog() {
+            if (!activePaperworkBreakdown || isLoggingShift) return;
+
+            const total = activePaperworkBreakdown.grandTotalCounted;
+            if (total === 0) {
+                showToast("Cannot save empty log!", "info");
+                return;
+            }
+
+            isLoggingShift = true;
+            const isSafe = activePaperworkBreakdown.isSafe;
+            const record = {
+                id: Date.now(),
+                date: new Date().toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }),
+                total,
+                drop: isSafe ? 0 : activePaperworkBreakdown.grandTotalDropped,
+                isSafe,
+                breakdown: activePaperworkBreakdown
+            };
+
+            let logs = [];
+            try { logs = JSON.parse(storage.get(STORAGE_KEYS.HISTORY)) || []; } catch (e) {}
+            logs.unshift(record);
+            if (logs.length > 100) logs = logs.slice(0, 100);
+            storage.set(STORAGE_KEYS.HISTORY, JSON.stringify(logs));
+
+            loadHistory();
+            closePaperworkSheet();
+            showToast(isSafe ? "Safe Count Logged!" : "Shift Saved to Logs!");
+            resetModeSilently(isSafe ? 'safe' : 'till');
+            activePaperworkBreakdown = null;
+            setTimeout(() => { isLoggingShift = false; }, 350);
+        }
+
+        function loadHistory() {
+            const container = document.getElementById('history-list');
+            let logs = [];
+            try { logs = JSON.parse(storage.get(STORAGE_KEYS.HISTORY)) || []; } catch (e) {}
+
+            container.innerHTML = '';
+
+            if (logs.length === 0) {
+                container.innerHTML = `
+                    <div class="h-64 flex flex-col items-center justify-center text-zinc-600">
+                        <i class="fa-solid fa-folder-open text-3xl mb-3 opacity-60"></i>
+                        <p class="text-xs font-semibold">No saved history logs found</p>
+                    </div>
+                `;
+                return;
+            }
+
+            logs.forEach(log => {
+                const card = document.createElement('div');
+                card.className = "p-3 bg-zinc-950 border border-zinc-900 rounded-xl relative space-y-2 hover:border-emerald-800 cursor-pointer transition-all";
+                card.onclick = (e) => {
+                    if (e.target.closest('button')) return;
+                    viewHistoricPaperwork(log);
+                };
+
+                const titleText = log.isSafe ? "Safe Count Log" : "End-of-Shift Log";
+                const dropValueText = log.isSafe ? "—" : `$${Number(log.drop || 0).toFixed(2)}`;
+                const dropLabelText = log.isSafe ? "DROP" : "SAFE DROP";
+                const safeDate = String(log.date || '').replace(/[<>&"']/g, '');
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="text-[10px] text-zinc-500 font-semibold">${safeDate}</span>
+                            <h4 class="font-bold text-zinc-300 text-xs mt-0.5">${titleText}</h4>
+                        </div>
+                        <button type="button" onclick="deleteHistoryItem(${log.id})" class="text-zinc-600 hover:text-rose-500 transition-all p-1">
+                            <i class="fa-regular fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-900 text-[10px] tabular-nums">
+                        <div>
+                            <span class="text-[9px] text-zinc-500 font-bold block uppercase">TOTAL COUNTED</span>
+                            <span class="font-bold text-zinc-200">$${log.total.toFixed(2)}</span>
+                        </div>
+                        <div>
+                            <span class="text-[9px] text-zinc-500 font-bold block uppercase">${dropLabelText}</span>
+                            <span class="font-bold text-emerald-400">${dropValueText}</span>
+                        </div>
+                    </div>
+                    <div class="text-[9px] text-zinc-500 font-semibold italic text-right mt-1">Tap card to view details &rarr;</div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function viewHistoricPaperwork(log) {
+            const breakdown = log.breakdown;
+            if (!breakdown) {
+                showToast("Historic details unavailable", "info");
+                return;
+            }
+
+            const drawer = document.getElementById('history-drawer');
+            const drawerContent = drawer ? drawer.querySelector('div') : null;
+            if (drawer && !drawer.classList.contains('hidden')) {
+                if (drawerContent) drawerContent.classList.add('translate-x-full');
+                setTimeout(() => drawer.classList.add('hidden'), 300);
+            }
+
+            if (log.isSafe) {
+                if (!breakdown.consolidated && breakdown.countedMap) {
+                    const items = getAllItems('safe');
+                    let totalCoins = 0, totalOnes = 0, totalFives = 0, totalTens = 0;
+                    let totalTwenties = 0, totalFifties = 0, totalHundreds = 0;
+
+                    items.forEach(item => {
+                        const val = (breakdown.countedMap[item.id] || 0) * item.val;
+                        if (['s_p', 's_n', 's_d', 's_q'].includes(item.id)) totalCoins += val;
+                        else if (item.id === 's_b1' || item.id === 's_b1_bundle') totalOnes += val;
+                        else if (item.id === 's_b5' || item.id === 's_b5_bundle') totalFives += val;
+                        else if (item.id === 's_b10' || item.id === 's_b10_bundle') totalTens += val;
+                        else if (item.id === 's_b20') totalTwenties += val;
+                        else if (item.id === 's_b50') totalFifties += val;
+                        else if (item.id === 's_b100') totalHundreds += val;
+                    });
+
+                    breakdown.consolidated = {
+                        totalCoins, totalOnes, totalFives, totalTens,
+                        totalTwenties, totalFifties, totalHundreds
+                    };
+                }
+                configureModalLayout(true, true);
+                renderSafePaperworkRows(breakdown);
+            } else {
+                configureModalLayout(false, true);
+                renderTillPaperworkRows(breakdown);
+            }
+
+            document.getElementById('paperwork-modal').classList.remove('hidden');
+        }
+
+        function deleteHistoryItem(id) {
+            let logs = [];
+            try { logs = JSON.parse(storage.get(STORAGE_KEYS.HISTORY)) || []; } catch (e) {}
+            logs = logs.filter(l => l.id !== id);
+            storage.set(STORAGE_KEYS.HISTORY, JSON.stringify(logs));
+            loadHistory();
+            showToast("Log removed", "info");
+        }
+
+        let clearHistoryConfirmTimer = null;
+        function clearAllHistory() {
+            const btn = document.getElementById('clear-history-btn');
+            if (btn && btn.dataset.armed !== 'true') {
+                btn.dataset.armed = 'true';
+                btn.innerText = 'Tap Again to Confirm Delete';
+                btn.classList.add('bg-rose-950/60', 'border-rose-600');
+                clearTimeout(clearHistoryConfirmTimer);
+                clearHistoryConfirmTimer = setTimeout(() => {
+                    btn.dataset.armed = 'false';
+                    btn.innerText = 'Delete All History Logs';
+                    btn.classList.remove('bg-rose-950/60', 'border-rose-600');
+                }, 3000);
+                return;
+            }
+
+            clearTimeout(clearHistoryConfirmTimer);
+            if (btn) {
+                btn.dataset.armed = 'false';
+                btn.innerText = 'Delete All History Logs';
+                btn.classList.remove('bg-rose-950/60', 'border-rose-600');
+            }
+            storage.remove(STORAGE_KEYS.HISTORY);
+            loadHistory();
+            showToast("All logs cleared", "info");
+        }
+
+        function toggleHistory() {
+            const drawer = document.getElementById('history-drawer');
+            const drawerContent = drawer.querySelector('div');
+            const historyList = document.getElementById('history-list');
+            if (drawer.classList.contains('hidden')) {
+                if (historyList) historyList.scrollTop = 0;
+                drawer.classList.remove('hidden');
+                setTimeout(() => drawerContent.classList.remove('translate-x-full'), 10);
+            } else {
+                drawerContent.classList.add('translate-x-full');
+                setTimeout(() => drawer.classList.add('hidden'), 300);
+            }
+        }
+
+        function showResetConfirmation() {
+            const modeName = appState.mode === 'till' ? 'Till' : 'Safe';
+            document.getElementById('reset-modal-title').innerText = `Clear ${modeName} Count?`;
+            document.getElementById('reset-modal-desc').innerText = `This will reset all values in your ${modeName} calculator back to zero and clear its auto-saved draft.`;
+            document.getElementById('reset-modal').classList.remove('hidden');
+        }
+
+        function hideResetConfirmation() {
+            document.getElementById('reset-modal').classList.add('hidden');
+        }
+
+        function resetModeSilently(mode = appState.mode) {
+            appState.counts[mode] = {};
+            appState.buffer[mode] = '';
+            appState.selectedId[mode] = mode === 'till' ? 'c1' : 's_p';
+
+            if (appState.mode === mode) {
+                renderTable();
+                updateHeaderTotals();
+                selectRow(appState.selectedId[mode], false);
+            }
+            saveLiveDraft();
+        }
+
+        function resetCurrentMode() {
+            resetModeSilently(appState.mode);
+            hideResetConfirmation();
+            showToast(`${appState.mode === 'till' ? 'Till' : 'Safe'} Reset`, "info");
+        }
+
+        // ==========================================
+        // 11. PHYSICAL KEYBOARD & TOASTS
+        // ==========================================
+        function setupKeyboardInput() {
+            document.addEventListener('keydown', (e) => {
+                if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+
+                const pwModal = document.getElementById('paperwork-modal');
+                const resetModal = document.getElementById('reset-modal');
+                const historyDrawer = document.getElementById('history-drawer');
+                const isOverlayOpen = (pwModal && !pwModal.classList.contains('hidden')) ||
+                                      (resetModal && !resetModal.classList.contains('hidden')) ||
+                                      (historyDrawer && !historyDrawer.classList.contains('hidden'));
+
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    if (pwModal && !pwModal.classList.contains('hidden')) closePaperworkSheet();
+                    else if (resetModal && !resetModal.classList.contains('hidden')) hideResetConfirmation();
+                    else if (historyDrawer && !historyDrawer.classList.contains('hidden')) toggleHistory();
+                    else keypadAction('clear');
+                    return;
+                }
+
+                if (isOverlayOpen) return;
+
+                if ((e.key >= '0' && e.key <= '9') || e.key === '.') {
+                    e.preventDefault();
+                    keypadPress(e.key);
+                } else if (e.key === '+' || e.key === '-' || e.key === '*') {
+                    e.preventDefault();
+                    appendOperator(e.key);
+                } else if (e.key === 'Backspace') {
+                    e.preventDefault();
+                    keypadAction('backspace');
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    keypadAction('nav-next');
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    keypadAction('nav-prev');
+                } else if (e.key === '$') {
+                    e.preventDefault();
+                    submitBuffer('val');
+                } else if (e.key === 'Enter' || e.key === '#') {
+                    e.preventDefault();
+                    submitBuffer('qty');
+                }
+            });
+        }
+
+        let toastTimer = null;
+        function showToast(text, type = "success") {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const textEl = document.getElementById('toast-text');
+
+            textEl.innerText = text;
+            icon.innerHTML = type === "info"
+                ? `<i class="fa-solid fa-circle-info text-sky-400"></i>`
+                : `<i class="fa-solid fa-circle-check text-emerald-400"></i>`;
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2800);
+        }
+    </script>
+</body>
+</html>
