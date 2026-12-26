@@ -1,11 +1,13 @@
-const CACHE_NAME = 'teals-calc-v3';
+const CACHE_NAME = 'teals-calc-v4';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './icon-maskable-192.png',
+  './icon-maskable-512.png'
 ];
 
 self.addEventListener('install', (event) => {
